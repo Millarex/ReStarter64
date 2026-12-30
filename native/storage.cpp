@@ -571,7 +571,7 @@ S executable()
 {
     return join(root, L"Engine64\\EIRebuild64.exe");
 }
-void Game::start(const Mod &mod, bool diagnostics)
+HANDLE Game::start(const Mod &mod, bool diagnostics)
 {
     if (gameRunning(L"EIRebuild64.exe"))
         fail(text(L"Close EIRebuild before starting it again.", L"Сначала закройте запущенный EIRebuild."));
@@ -622,7 +622,7 @@ void Game::start(const Mod &mod, bool diagnostics)
                         &startup, &child))
         check(GetLastError(), L"Start EIRebuild");
     CloseHandle(child.hThread);
-    CloseHandle(child.hProcess);
+    return child.hProcess;
 }
 
 // INI editing keeps untouched bytes (including unknown keys/comments) and guards

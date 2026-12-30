@@ -87,7 +87,8 @@ bool gameRunning(const S &exe);
 std::vector<S> resolutions();
 struct Game
 {
-    void start(const Mod &mod, bool diagnostics);
+    // The caller owns the process handle.
+    HANDLE start(const Mod &mod, bool diagnostics);
 };
 struct Option
 {

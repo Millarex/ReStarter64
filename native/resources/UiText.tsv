@@ -110,6 +110,10 @@ PackingLogs|Creating ZIP… Please wait.|Создаётся ZIP. Дождите�
 CloseForLogs|Close the game before collecting logs.|Закройте игру перед сбором логов.|Schließen Sie das Spiel vor dem Sammeln der Protokolle.|Fermez le jeu avant de collecter les journaux.|Zamknij grę przed zebraniem dzienników.|로그 수집 전에 게임을 종료하세요.|请先关闭游戏再收集日志。
 NoLogs|No game logs found.|Журналы игры не найдены.|Keine Spielprotokolle gefunden.|Aucun journal de jeu trouvé.|Nie znaleziono dzienników gry.|게임 로그를 찾을 수 없습니다.|未找到游戏日志。
 LogsError|Could not archive the logs.|Не удалось собрать логи в архив.|Protokolle konnten nicht archiviert werden.|Impossible d’archiver les journaux.|Nie udało się utworzyć archiwum dzienników.|로그를 압축할 수 없습니다.|无法打包日志。
+GameExitError|Game exited with an error|Игра завершилась с ошибкой|Spiel mit Fehler beendet|Le jeu s’est terminé avec une erreur|Gra zakończyła się błędem|게임이 오류로 종료되었습니다|游戏异常退出
+OfferLogs|Collect game logs to share with the developer?|Собрать журналы игры для отправки разработчику?|Spielprotokolle für den Entwickler sammeln?|Collecter les journaux du jeu pour le développeur ?|Zebrać dzienniki gry dla twórcy?|개발자에게 전달할 게임 로그를 수집할까요?|是否收集游戏日志以便发给开发者？
+Dismiss|Close|Закрыть|Schließen|Fermer|Zamknij|닫기|关闭
+WatchError|Could not track the game process.|Не удалось отследить завершение игры.|Der Spielprozess konnte nicht überwacht werden.|Impossible de suivre le processus du jeu.|Nie można monitorować procesu gry.|게임 프로세스를 추적할 수 없습니다.|无法监视游戏进程。
 GameRunning|The game is already running.|Игра уже запущена.|Das Spiel läuft bereits.|Le jeu est déjà lancé.|Gra jest już uruchomiona.|게임이 이미 실행 중입니다.|游戏已在运行。
 Warning|Warning|Предупреждение|Warnung|Avertissement|Ostrzeżenie|경고|警告
 NotFound|File not found: {0}|Файл не найден: {0}|Datei nicht gefunden: {0}|Fichier introuvable : {0}|Nie znaleziono pliku: {0}|파일을 찾을 수 없습니다: {0}|找不到文件：{0}

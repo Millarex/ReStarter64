@@ -51,6 +51,8 @@ static HWND diagnosticsButton, logsButton, tips;
 static bool diagnostics = false;
 static std::future<S> archive;
 static constexpr UINT_PTR archiveTimer = 42;
+static constexpr UINT_PTR gameTimer = 43;
+static HANDLE gameProcess = nullptr;
 static std::unique_ptr<Gdiplus::Bitmap> artwork;
 static std::vector<HWND> mainControls;
 static const S exeName = L"EIRebuild64.exe";
@@ -148,8 +150,7 @@ static HWND button(HWND p, const S &s, int id)
 }
 static void titleTheme(HWND window)
 {
-    // The same optional title-bar treatment as LauncherTheme.cs. Windows 7
-    // simply keeps its system title bar when the attribute is unsupported.
+    // Keep the system title bar when the attribute is unsupported.
     wchar_t system[MAX_PATH];
     if (!GetSystemDirectoryW(system, MAX_PATH))
         return;
@@ -680,13 +681,38 @@ static void paintMain(HWND w)
     DeleteDC(memory);
     EndPaint(w, &ps);
 }
+static void gameControls(bool running)
+{
+    for (HWND control : mainControls)
+        EnableWindow(control, !running);
+    EnableWindow(diagnosticsButton, !running);
+    EnableWindow(logsButton, !running);
+    SetWindowTextW(mainWindow, running ? tr(L"GameRunning").c_str() : L"ReStarter64");
+}
+
+static void stopWatching(HWND w)
+{
+    KillTimer(w, gameTimer);
+    if (gameProcess)
+    {
+        CloseHandle(gameProcess);
+        gameProcess = nullptr;
+    }
+}
+
 static void startGame()
 {
     if (selected < 0)
         fail(tr(L"NoMods"));
     saveLauncher();
-    game.start(modifications[selected], diagnostics);
-    DestroyWindow(mainWindow);
+    if (!SetTimer(mainWindow, gameTimer, 300, nullptr))
+        fail(tr(L"WatchError"));
+    try { gameProcess = game.start(modifications[selected], diagnostics); }
+    catch (...) { stopWatching(mainWindow); throw; }
+    diagnostics = false;
+    InvalidateRect(diagnosticsButton, nullptr, FALSE);
+    gameControls(true);
+    ShowWindow(mainWindow, SW_MINIMIZE);
 }
 #include "mod-picker.inl"
 
@@ -695,6 +721,58 @@ static void collecting(bool busy)
     EnableWindow(playButton, !busy && selected >= 0);
     EnableWindow(logsButton, !busy);
     SetWindowTextW(mainWindow, busy ? tr(L"PackingLogs").c_str() : L"ReStarter64");
+}
+
+static void startArchive(HWND w)
+{
+    if (archive.valid() || gameProcess) return;
+    if (gameRunning(exeName)) fail(tr(L"CloseForLogs"));
+    if (!SetTimer(w, archiveTimer, 150, nullptr))
+        fail(tr(L"LogsError"));
+    try { archive = std::async(std::launch::async, collectLogs, root); }
+    catch (...) { KillTimer(w, archiveTimer); throw; }
+    collecting(true);
+}
+
+static bool offerLogs(HWND w, DWORD code)
+{
+    wchar_t hex[16];
+    swprintf_s(hex, L"0x%lX", code);
+    S title = tr(L"GameExitError") + L" (" + hex + L")";
+    S question = tr(L"OfferLogs"), collect = tr(L"CollectLogs"), close = tr(L"Dismiss");
+    TASKDIALOG_BUTTON buttons[] = {{IDYES, collect.c_str()}, {IDCANCEL, close.c_str()}};
+    TASKDIALOGCONFIG dialog{};
+    dialog.cbSize = sizeof(dialog);
+    dialog.hwndParent = w;
+    dialog.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION;
+    dialog.pszWindowTitle = L"ReStarter64";
+    dialog.pszMainInstruction = title.c_str();
+    dialog.pszContent = question.c_str();
+    dialog.pszMainIcon = TD_WARNING_ICON;
+    dialog.pButtons = buttons;
+    dialog.cButtons = 2;
+    dialog.nDefaultButton = IDCANCEL;
+    int choice = IDCANCEL;
+    if (FAILED(TaskDialogIndirect(&dialog, &choice, nullptr, nullptr)))
+        choice = MessageBoxW(w, question.c_str(), title.c_str(), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
+    return choice == IDYES;
+}
+
+static void pollGame(HWND w)
+{
+    DWORD state = WaitForSingleObject(gameProcess, 0);
+    if (state == WAIT_TIMEOUT) return;
+    DWORD code = 0;
+    bool known = state == WAIT_OBJECT_0 && GetExitCodeProcess(gameProcess, &code);
+    stopWatching(w);
+    gameControls(false);
+    if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
+    SetForegroundWindow(w);
+    if (!known) fail(tr(L"WatchError"));
+    try { refreshProfile(); }
+    catch (const std::exception &e) { error(w, e); }
+    if (code != 0 && offerLogs(w, code))
+        startArchive(w);
 }
 
 static void finishArchive(HWND w)
@@ -749,6 +827,11 @@ static LRESULT CALLBACK mainProc(HWND w, UINT m, WPARAM a, LPARAM b)
         }
         break;
     case WM_TIMER:
+        if (a == gameTimer && gameProcess)
+        {
+            try { pollGame(w); }
+            catch (const std::exception &e) { error(w, e); }
+        }
         if (a == archiveTimer && archive.valid() &&
             archive.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
             finishArchive(w);
@@ -767,6 +850,7 @@ static LRESULT CALLBACK mainProc(HWND w, UINT m, WPARAM a, LPARAM b)
         SetBkColor((HDC)a, surface());
         return (LRESULT)surfaceBrush;
     case WM_COMMAND:
+        if (gameProcess) return 0;
         try
         {
             int id = LOWORD(a);
@@ -787,13 +871,7 @@ static LRESULT CALLBACK mainProc(HWND w, UINT m, WPARAM a, LPARAM b)
                     InvalidateRect(diagnosticsButton, nullptr, FALSE);
                     break;
                 case 22:
-                    if (archive.valid()) break;
-                    if (gameRunning(exeName)) fail(tr(L"CloseForLogs"));
-                    if (!SetTimer(w, archiveTimer, 150, nullptr))
-                        fail(tr(L"LogsError"));
-                    try { archive = std::async(std::launch::async, collectLogs, root); }
-                    catch (...) { KillTimer(w, archiveTimer); throw; }
-                    collecting(true);
+                    startArchive(w);
                     break;
                 case 20:
                     pickMod(L"ReStarter.Native.ModPicker");
@@ -842,7 +920,7 @@ static LRESULT CALLBACK mainProc(HWND w, UINT m, WPARAM a, LPARAM b)
         }
         try
         {
-            saveLauncher();
+            if (!gameProcess) saveLauncher();
             DestroyWindow(w);
         }
         catch (const std::exception &e)
@@ -851,6 +929,7 @@ static LRESULT CALLBACK mainProc(HWND w, UINT m, WPARAM a, LPARAM b)
         }
         return 0;
     case WM_DESTROY:
+        stopWatching(w);
         PostQuitMessage(0);
         return 0;
     }
@@ -914,7 +993,7 @@ int run(HINSTANCE h)
     }
     if(availableLanguages.empty()) availableLanguages.push_back(L"en");
     dark = setting(L"UiTheme", L"graphite") != L"light";
-    // System-DPI aware works on Windows 7 and keeps a consistent pixel contract.
+    // Keep the layout in system DPI coordinates.
     SetProcessDPIAware();
     HDC screen = GetDC(nullptr);
     dpi = GetDeviceCaps(screen, LOGPIXELSX);
