@@ -953,11 +953,11 @@ std::vector<Mod> mods()
                                 offset += 3;
                                 size -= 3;
                             }
-                            const char *data = (const char *)b.data() + offset;
+                            const char *valueBytes = (const char *)b.data() + offset;
                             const UINT cp = !size || MultiByteToWideChar(
-                                CP_UTF8, MB_ERR_INVALID_CHARS, data, (int)size, nullptr, 0)
+                                CP_UTF8, MB_ERR_INVALID_CHARS, valueBytes, (int)size, nullptr, 0)
                                                 ? CP_UTF8 : 1251;
-                            props[name] = decodeCodepage(std::string(data, size), cp);
+                            props[name] = decodeCodepage(std::string(valueBytes, size), cp);
                         }
                         else if (type == 0)
                             props[name] = std::to_wstring(u32(v));

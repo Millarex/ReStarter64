@@ -732,9 +732,9 @@ static void availability(Settings &s)
         if(r.standards)
         {
             EnableWindow(r.standards,enabled);
-            S raw=windowText(r.edit); int selected=(int)r.standardValues.size();
-            for(int i=0;i<(int)r.standardValues.size();++i) if(raw==std::to_wstring(r.standardValues[i])) selected=i;
-            SendMessageW(r.standards,CB_SETCURSEL,selected,0);
+            S raw=windowText(r.edit); int standardIndex=(int)r.standardValues.size();
+            for(int i=0;i<(int)r.standardValues.size();++i) if(raw==std::to_wstring(r.standardValues[i])) standardIndex=i;
+            SendMessageW(r.standards,CB_SETCURSEL,standardIndex,0);
         }
         for(size_t i=0;i<r.buttons.size();++i) EnableWindow(r.buttons[i],enabled && !(key==L"upscaler" && i==1 && nvidia.load()!=1));
         if(key==L"upscaler_quality" && r.buttons.size()>4)
