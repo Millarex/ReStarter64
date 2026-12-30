@@ -18,7 +18,12 @@ static S infoTitle(int page)
 static void selectInfo(int page)
 {
     S body;
-    if (page) body = resourceText(109 + page);
+    if (page)
+    {
+        body = resourceText(109 + page);
+        if (page == 2)
+            body += L"\r\n\r\nminiz 3.0.2 (https://github.com/richgel999/miniz)\r\n" + resourceText(113);
+    }
     else body = text(
         L"ReStarter64 is a standalone local launcher for EIRebuild64.\r\n\r\nStarts EIRebuild64 with the selected mod. Its settings are restarter64.config, restarter64-settings.xml, restarter64-defaults.xml and Config64/rddraw.ini. Renderer settings match F10; Apply saves your edits.\r\n\r\nThe NVIDIA DLSS license and third-party notices are included in the other tabs. No NVIDIA logos or NVIDIA Marks artwork are used.\r\n\r\n",
         L"ReStarter64 — самостоятельный локальный стартер EIRebuild64.\r\n\r\nЗапускает только EIRebuild64 с выбранным модом. Собственные настройки: restarter64.config, restarter64-settings.xml, restarter64-defaults.xml и Config64/rddraw.ini. Параметры рендера соответствуют меню F10; изменения сохраняются при нажатии «Применить».\r\n\r\nЛицензия NVIDIA DLSS и сведения о сторонних компонентах приведены на соседних вкладках. Логотипы и изображения NVIDIA Marks не используются.\r\n\r\n") +

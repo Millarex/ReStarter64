@@ -40,6 +40,7 @@ Bytes utf8(const S &s);
 S trim(S s);
 S lower(S s);
 S executable();
+S collectLogs(const S &base);
 S setting(const S &key, const S &def = L"");
 void settings(const Map<S> &changes);
 S number(double v);
@@ -86,7 +87,8 @@ bool gameRunning(const S &exe);
 std::vector<S> resolutions();
 struct Game
 {
-    void start(const Mod &mod);
+    // The caller owns the process handle.
+    HANDLE start(const Mod &mod, bool diagnostics);
 };
 struct Option
 {

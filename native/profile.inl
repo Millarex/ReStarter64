@@ -168,12 +168,6 @@ void Profile::open()
     {
         const S defaults = join(root, L"restarter64-defaults.xml");
         if (!exists(defaults)) atomicFile(defaults, embeddedDefaultProfile());
-        Ini config(join(root, L"restarter64.config"));
-        if (config.get(L"Settings", L"ExecutablePath").empty())
-        {
-            config.set(L"Settings", L"ExecutablePath", L"Engine64\\EIRebuild64.exe");
-            config.save([] {});
-        }
         auto bytes = readFile(defaults);
         loadProfileBytes(bytes, defaults);
         atomicFile(profilePath(), bytes);

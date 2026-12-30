@@ -6,6 +6,7 @@
 110 RCDATA "resources/NVIDIA-DLSS-LICENSE.txt"
 111 RCDATA "resources/THIRD_PARTY.md"
 112 RCDATA "resources/Microsoft-MIT.txt"
+113 RCDATA "vendor/miniz/LICENSE"
 1 RT_MANIFEST "launcher.manifest"
 1 VERSIONINFO
 FILEVERSION 1,0,0,0

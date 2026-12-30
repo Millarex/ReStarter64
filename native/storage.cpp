@@ -569,16 +569,9 @@ std::vector<S> resolutions()
 }
 S executable()
 {
-    S selected = setting(L"ExecutablePath", L"Engine64\\EIRebuild64.exe");
-    bool absolute = selected.size() > 1 && (selected[1] == L':' || selected[0] == L'\\');
-    S path = full(absolute ? selected : join(root, selected));
-    S parent = path.substr(0, path.find_last_of(L"\\/"));
-    if (lower(path.substr(path.find_last_of(L"\\/") + 1)) != L"eirebuild64.exe" ||
-        lower(parent) == lower(join(root, L"Engine")))
-        fail(L"Use a separate EIRebuild64.exe directory (default: Engine64).");
-    return path;
+    return join(root, L"Engine64\\EIRebuild64.exe");
 }
-void Game::start(const Mod &mod)
+HANDLE Game::start(const Mod &mod, bool diagnostics)
 {
     if (gameRunning(L"EIRebuild64.exe"))
         fail(text(L"Close EIRebuild before starting it again.", L"Сначала закройте запущенный EIRebuild."));
@@ -618,6 +611,8 @@ void Game::start(const Mod &mod)
             commitProfile({{prior.id(), prior}}, {{desired.id(), desired}});
     });
     S command = L"\"" + path + L"\" -profile \"" + profilePath() + L"\" --mod \"" + mod.path + L"\"";
+    if (diagnostics)
+        command += L" --diagnostics";
     std::vector<wchar_t> arguments(command.begin(), command.end());
     arguments.push_back(0);
     STARTUPINFOW startup{};
@@ -627,7 +622,7 @@ void Game::start(const Mod &mod)
                         &startup, &child))
         check(GetLastError(), L"Start EIRebuild");
     CloseHandle(child.hThread);
-    CloseHandle(child.hProcess);
+    return child.hProcess;
 }
 
 // INI editing keeps untouched bytes (including unknown keys/comments) and guards
@@ -958,11 +953,11 @@ std::vector<Mod> mods()
                                 offset += 3;
                                 size -= 3;
                             }
-                            const char *data = (const char *)b.data() + offset;
+                            const char *valueBytes = (const char *)b.data() + offset;
                             const UINT cp = !size || MultiByteToWideChar(
-                                CP_UTF8, MB_ERR_INVALID_CHARS, data, (int)size, nullptr, 0)
+                                CP_UTF8, MB_ERR_INVALID_CHARS, valueBytes, (int)size, nullptr, 0)
                                                 ? CP_UTF8 : 1251;
-                            props[name] = decodeCodepage(std::string(data, size), cp);
+                            props[name] = decodeCodepage(std::string(valueBytes, size), cp);
                         }
                         else if (type == 0)
                             props[name] = std::to_wstring(u32(v));
