@@ -1,6 +1,8 @@
 ﻿# RS64CPP01: карта C# ReStarter64 → C++ x64
 
-## Статус передачи
+> Архив переноса с C# на C++. Статус и результаты проверок ниже относятся к этапу переноса. Актуальные инструкции находятся в [README](../README.md).
+
+## Статус на момент передачи
 
 Кандидат НЕ ГОТОВ к приёмке: единственная разрешённая сборка закончилась успешно,
 но её предупреждение C4456 выявило ошибочную привязку `else` в `buildSettings`.
@@ -46,7 +48,7 @@
 
 | Файл | Чтение / запись и контракт |
 |---|---|
-| `restarter64.config` | [Settings]: ExecutablePath, ModSel, language, UiTheme; сохраняются Theme, ModSkins, UsingINIconfigs. Win32 ANSI (текущая ACP) либо существующий UTF-16LE BOM; неизвестные строки не удаляются |
+| `restarter64.config` | ModSel, language, UiTheme. Сохраняются Theme, ModSkins, UsingINIconfigs. Win32 ANSI (текущая ACP) либо существующий UTF-16LE BOM. Неизвестные строки не удаляются |
 | `restarter64-settings.xml` | XML `<profile version="1"><value section="…" name="…" kind="…">…`; строки, signed DWORD/QWORD, binary/base64 и multi-string. Нет импорта x86/реестра; новый профиль из собственных defaults |
 | `restarter64-defaults.xml` | Читается при создании профиля и сбросе XML-параметров; создаётся из встроенного `Misc/restarter-defaults.xml`, когда отсутствует |
 | `Config64/rddraw.ini` | [graphics] — все ключи схемы; [setup] first_run_done. Побайтовое сохранение посторонних строк, отступов, BOM и CR/LF. Renderer читает/пишет однобайтные Latin-1 значения; interface_profile декодируется из UTF-8 |
@@ -90,8 +92,8 @@ MSXML может отличаться пробелами от XDocument при �
 
 ## Запуск
 
-ExecutablePath по умолчанию `Engine64\EIRebuild64.exe`; имя файла обязано быть
-EIRebuild64.exe, каталог `<root>/Engine` запрещён. Запускается CreateProcessW,
+Путь фиксирован — `Engine64\EIRebuild64.exe`. Флажок диагностики добавляет
+`--diagnostics` на один запуск. Игра запускается через CreateProcessW,
 без shell, с рабочим каталогом выбранного EXE, унаследованным окружением,
 `-profile "<абсолютный root>/restarter64-settings.xml" --mod "<абсолютный mod>"`.
 Требуются EXE, валидный XML и config.reg выбранного мода. После успеха стартер закрывается.

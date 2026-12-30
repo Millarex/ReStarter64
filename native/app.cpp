@@ -6,6 +6,7 @@
 #include <shlobj.h>
 #include <set>
 #include <atomic>
+#include <future>
 #include <dxgi.h>
 #pragma comment(lib, "dxgi.lib")
 #include <tuple>
@@ -46,6 +47,10 @@ static void nextLanguage()
     setLanguage(*at);
 }
 static HWND modCombo, playButton;
+static HWND diagnosticsButton, logsButton, tips;
+static bool diagnostics = false;
+static std::future<S> archive;
+static constexpr UINT_PTR archiveTimer = 42;
 static std::unique_ptr<Gdiplus::Bitmap> artwork;
 static std::vector<HWND> mainControls;
 static const S exeName = L"EIRebuild64.exe";
@@ -280,7 +285,40 @@ static LRESULT paintButton(DRAWITEMSTRUCT *d)
         g.DrawLine(&sprinkle, 10.F, 13.6F, 11.4F, 13.F);
         r.left += px(24);
     }
-    if (toggle)
+    if (main && (id == 21 || id == 22))
+    {
+        Gdiplus::Graphics g(d->hDC);
+        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        float scale = dpi / 96.F;
+        g.TranslateTransform(id == 21 ? 9 * scale : 12 * scale, (r.bottom - 20 * scale) / 2);
+        g.ScaleTransform(scale, scale);
+        Gdiplus::Pen line(Gdiplus::Color(GetRValue(c), GetGValue(c), GetBValue(c)), 1.6F);
+        if (id == 21)
+        {
+            g.DrawRectangle(&line, 1, 1, 18, 18);
+            if (diagnostics)
+            {
+                Gdiplus::Pen tick(Gdiplus::Color(205, 151, 69), 2.5F);
+                g.DrawLine(&tick, 4, 10, 8, 14);
+                g.DrawLine(&tick, 8, 14, 16, 5);
+            }
+            r.left = px(36);
+            DrawTextW(d->hDC, caption.c_str(), -1, &r,
+                      DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+        }
+        else if (disabled)
+            g.DrawEllipse(&line, 2, 2, 16, 16);
+        else
+        {
+            g.DrawLine(&line, 10, 0, 10, 12);
+            g.DrawLine(&line, 5, 7, 10, 12);
+            g.DrawLine(&line, 10, 12, 15, 7);
+            g.DrawLine(&line, 1, 12, 1, 18);
+            g.DrawLine(&line, 1, 18, 19, 18);
+            g.DrawLine(&line, 19, 18, 19, 12);
+        }
+    }
+    else if (toggle)
     {
         Gdiplus::Graphics g(d->hDC);
         g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
@@ -486,15 +524,31 @@ static void mainLayout()
     int x = 32;
     HDC dc = GetDC(mainWindow);
     auto previous = SelectObject(dc, font);
+    const int logsX = w - 32 - 94 - 54;
+    SIZE labelSize{};
+    S diagnosticLabel = windowText(diagnosticsButton);
+    GetTextExtentPoint32W(dc, diagnosticLabel.c_str(), (int)diagnosticLabel.size(), &labelSize);
+    int diagnosticWidth = MulDiv(labelSize.cx, 96, dpi) + 48;
+    int navSpace = logsX - 8 - diagnosticWidth - x;
+    int navWidth = 0;
+    int widths[10]{};
     for (size_t i : {2u, 3u, 4u, 9u, 6u})
     {
         S label = windowText(mainControls[i]);
         SIZE size{};
         GetTextExtentPoint32W(dc, label.c_str(), (int)label.size(), &size);
         int bw = MulDiv(size.cx, 96, dpi) + 28 + (i == 9 ? 24 : 0);
-        place(mainControls[i], x, footer + 124, bw, 40);
-        x += bw + 8;
+        widths[i] = bw + 8;
+        navWidth += widths[i];
     }
+    for (size_t i : {2u, 3u, 4u, 9u, 6u})
+    {
+        int width = navWidth > navSpace ? widths[i] * navSpace / navWidth : widths[i];
+        place(mainControls[i], x, footer + 124, width - 8, 40);
+        x += width;
+    }
+    place(diagnosticsButton, logsX - 8 - diagnosticWidth, footer + 124, diagnosticWidth, 40);
+    place(logsButton, logsX, footer + 124, 44, 40);
     SelectObject(dc, previous);
     ReleaseDC(mainWindow, dc);
     place(mainControls[7], w - 32 - 94, footer + 124, 44, 40);
@@ -531,6 +585,8 @@ static void mainLabels()
     SetWindowTextW(mainControls[7], tr(L"DarkTheme").c_str());
     SetWindowTextW(mainControls[8], tr(L"LightTheme").c_str());
     SetWindowTextW(mainControls[9], tr(L"Support").c_str());
+    SetWindowTextW(diagnosticsButton, tr(L"Diagnostics").c_str());
+    SetWindowTextW(logsButton, tr(L"CollectLogs").c_str());
     S title = selected >= 0 ? modifications[selected].title : tr(L"NoMods");
     if (selected >= 0 && !modifications[selected].version.empty())
         title += L"  ·  " + modifications[selected].version;
@@ -556,6 +612,21 @@ static void mainCreate()
         }
         else
             mainControls[id - 9] = control;
+    }
+    diagnosticsButton = button(mainWindow, L"", 21);
+    logsButton = button(mainWindow, L"", 22);
+    tips = CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_ALWAYSTIP,
+                           CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+                           mainWindow, nullptr, instance, nullptr);
+    SendMessageW(tips, TTM_SETMAXTIPWIDTH, 0, px(320));
+    for (HWND target : {diagnosticsButton, logsButton})
+    {
+        TOOLINFOW tool{sizeof(tool)};
+        tool.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+        tool.hwnd = mainWindow;
+        tool.uId = (UINT_PTR)target;
+        tool.lpszText = LPSTR_TEXTCALLBACKW;
+        SendMessageW(tips, TTM_ADDTOOLW, 0, (LPARAM)&tool);
     }
     S last = setting(L"ModSel");
     for (size_t i = 0; i < modifications.size(); i++)
@@ -614,10 +685,43 @@ static void startGame()
     if (selected < 0)
         fail(tr(L"NoMods"));
     saveLauncher();
-    game.start(modifications[selected]);
+    game.start(modifications[selected], diagnostics);
     DestroyWindow(mainWindow);
 }
 #include "mod-picker.inl"
+
+static void collecting(bool busy)
+{
+    EnableWindow(playButton, !busy && selected >= 0);
+    EnableWindow(logsButton, !busy);
+    SetWindowTextW(mainWindow, busy ? tr(L"PackingLogs").c_str() : L"ReStarter64");
+}
+
+static void finishArchive(HWND w)
+{
+    KillTimer(w, archiveTimer);
+    collecting(false);
+    try
+    {
+        S path = archive.get();
+        if (path.empty())
+        {
+            MessageBoxW(w, tr(L"NoLogs").c_str(), L"ReStarter64", MB_ICONINFORMATION);
+            return;
+        }
+        PIDLIST_ABSOLUTE item = ILCreateFromPathW(path.c_str());
+        HRESULT result = item ? SHOpenFolderAndSelectItems(item, 0, nullptr, 0) : E_FAIL;
+        if (item) ILFree(item);
+        if (FAILED(result))
+            MessageBoxW(w, path.c_str(), tr(L"CollectLogs").c_str(), MB_ICONINFORMATION);
+    }
+    catch (const std::exception &e)
+    {
+        std::string detail = e.what();
+        S message = tr(L"LogsError") + L"\n" + decode(Bytes(detail.begin(), detail.end()));
+        MessageBoxW(w, message.c_str(), L"ReStarter64", MB_ICONERROR);
+    }
+}
 
 static LRESULT CALLBACK mainProc(HWND w, UINT m, WPARAM a, LPARAM b)
 {
@@ -633,6 +737,21 @@ static LRESULT CALLBACK mainProc(HWND w, UINT m, WPARAM a, LPARAM b)
         return 0;
     case WM_GETMINMAXINFO:
         ((MINMAXINFO *)b)->ptMinTrackSize = {px(880), px(600)};
+        return 0;
+    case WM_NOTIFY:
+        if (((NMHDR *)b)->hwndFrom == tips && ((NMHDR *)b)->code == TTN_GETDISPINFOW)
+        {
+            auto info = (NMTTDISPINFOW *)b;
+            static S hint;
+            hint = tr((HWND)info->hdr.idFrom == logsButton ? L"CollectLogs" : L"DiagnosticsHint");
+            info->lpszText = hint.data();
+            return 0;
+        }
+        break;
+    case WM_TIMER:
+        if (a == archiveTimer && archive.valid() &&
+            archive.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+            finishArchive(w);
         return 0;
     case WM_PAINT:
         paintMain(w);
@@ -661,7 +780,20 @@ static LRESULT CALLBACK mainProc(HWND w, UINT m, WPARAM a, LPARAM b)
                 switch (id)
                 {
                 case 10:
-                    startGame();
+                    if (!archive.valid()) startGame();
+                    break;
+                case 21:
+                    diagnostics = !diagnostics;
+                    InvalidateRect(diagnosticsButton, nullptr, FALSE);
+                    break;
+                case 22:
+                    if (archive.valid()) break;
+                    if (gameRunning(exeName)) fail(tr(L"CloseForLogs"));
+                    if (!SetTimer(w, archiveTimer, 150, nullptr))
+                        fail(tr(L"LogsError"));
+                    try { archive = std::async(std::launch::async, collectLogs, root); }
+                    catch (...) { KillTimer(w, archiveTimer); throw; }
+                    collecting(true);
                     break;
                 case 20:
                     pickMod(L"ReStarter.Native.ModPicker");
@@ -703,6 +835,11 @@ static LRESULT CALLBACK mainProc(HWND w, UINT m, WPARAM a, LPARAM b)
         }
         return 0;
     case WM_CLOSE:
+        if (archive.valid())
+        {
+            MessageBoxW(w, tr(L"PackingLogs").c_str(), L"ReStarter64", MB_ICONINFORMATION);
+            return 0;
+        }
         try
         {
             saveLauncher();

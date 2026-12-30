@@ -1,4 +1,6 @@
-# Starter-only shadow settings
+# Архив изменений теней в EIStarter
+
+> Ниже сохранена история старых сборок. [Текущие настройки ReStarter64](ReStarter64.md).
 
 The original implementation b45736bb36f457d0cbe01f99be8be26887e3443d was accepted
 by the owner on 2026-09-13. Later that day the owner requested removal of the

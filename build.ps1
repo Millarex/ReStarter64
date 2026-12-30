@@ -1,4 +1,4 @@
-#requires -Version 7.6.10
+#requires -Version 7.0
 #requires -PSEdition Core
-param([string]$OutputPath = (Join-Path $PSScriptRoot 'native/bin64'))
+param([string]$OutputPath = (Join-Path $PSScriptRoot 'artifacts/release'))
 & (Join-Path $PSScriptRoot 'build-native.ps1') -OutputPath $OutputPath
